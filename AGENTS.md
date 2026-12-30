@@ -1,6 +1,6 @@
 # Glassometer
 
-Assetto Corsa CSP Lua app (LuaJIT): one round glass gauge. It can't run outside the game, so check behavior in game (CSP Lua Debug app).
+Assetto Corsa CSP Lua app (LuaJIT): one round glass gauge. It can't run outside the game, so check how it looks in game (CSP Lua Debug app).
 
 ## Files
 
@@ -22,8 +22,14 @@ Assetto Corsa CSP Lua app (LuaJIT): one round glass gauge. It can't run outside 
 - EmmyLua types on every function with parameters or return values. CSP's definitions are in `assettocorsa/extension/internal/lua-sdk/ac_apps/lib.lua`.
 - `UPPER_CASE` constants, `_name` for file-level state and cached math functions.
 
+## Tests
+
+`luajit ci/RunTests.lua` from the app folder, and on every push (`.github/workflows/tests.yml`). `ci/FakeCSP.lua` stands in for CSP, so they cover the logic (dial, boost, shift light, lights, watched car) and that the shader and Lua use the same values. They don't compile the shader or draw anything: check that in game.
+
 ## Release
 
-1. Raise `VERSION` in `manifest.ini`.
-2. Zip `Glassometer.lua`, `Glass.lua`, `manifest.ini`, `icon.png`, `orbitron.ttf` and `LICENSE` as `Glassometer_v<version>/apps/lua/Glassometer/`.
-3. Tag the GitHub release `<version>`, without a `v`.
+1. Raise `VERSION` in `manifest.ini` and commit.
+2. Push the tag `v<version>`. `.github/workflows/glassometer-package.yml` checks it against `VERSION`, minifies with `luamino`, tests the minified code, and drafts a release with the zip.
+3. Add the release notes to the draft and publish it.
+
+The workflow packs all root `.lua` files, but other files only by name: add new ones to its `cp` line.

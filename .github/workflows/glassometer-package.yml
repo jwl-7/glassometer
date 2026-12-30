@@ -1,0 +1,74 @@
+name: Glassometer Package & Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Check Version
+        run: |
+          version=$(sed -n 's/^VERSION=//p' manifest.ini | tr -d '\r')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::manifest.ini has version $version, but the tag is $GITHUB_REF_NAME"
+            exit 1
+          fi
+
+      - name: Setup LuaJIT
+        run: sudo apt-get update && sudo apt-get install -y luajit
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '18'
+
+      - name: Install luamino
+        run: |
+          git clone https://github.com/jwl-7/luamino.git /tmp/luamino
+          cd /tmp/luamino
+          npm install
+          npm run build
+          npm link
+
+      - name: Prepare & Minify
+        run: |
+          app="dist/Glassometer_$GITHUB_REF_NAME/apps/lua/Glassometer"
+          mkdir -p "$app"
+          cp manifest.ini icon.png orbitron.ttf LICENSE "$app"
+          for file in *.lua; do
+            luamino "$file" > "$app/$file"
+          done
+
+      - name: Test Minified Code
+        run: |
+          cd "dist/Glassometer_$GITHUB_REF_NAME/apps/lua/Glassometer"
+          luajit "$GITHUB_WORKSPACE/ci/RunTests.lua"
+
+      - name: Package
+        run: |
+          cd dist
+          zip -r9 "../Glassometer_$GITHUB_REF_NAME.zip" "Glassometer_$GITHUB_REF_NAME"
+
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          files: Glassometer_${{ github.ref_name }}.zip
+          fail_on_unmatched_files: true
+          draft: true
+          prerelease: false
+          make_latest: true
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
